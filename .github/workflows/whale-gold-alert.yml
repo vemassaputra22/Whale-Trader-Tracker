@@ -1,0 +1,73 @@
+# Whale Gold Alert (PAXG) — alert Telegram KHUSUS GOLD.
+# Pasang file ini di: .github/workflows/whale-gold-alert.yml
+# Script pendamping (wajib, satu repo): whale_gold_alert.py (repo root)
+# Secrets yang dibutuhkan (Settings > Secrets and variables > Actions):
+#   TELEGRAM_BOT_TOKEN  dan  TELEGRAM_CHAT_ID  (sama seperti workflow lain)
+# Variable opsional (Settings > Secrets and variables > Actions > Variables):
+#   GOLD_MIN_USD (default 25000) — ambang ukuran posisi PAXG yang di-alert.
+#     Jangan di-set $1.000.000: posisi PAXG terbesar saat ini ~$628 rb,
+#     jadi ambang sebesar itu tidak akan pernah bunyi.
+#   LIQ_DANGER_PCT (default 12) — jarak mark ke liq yang dianggap dekat.
+#   SL_TIPIS_PCT (default 1) — % SL tipis saran di tiap kartu alert
+#     (0,5 / 1 / 2 — dihitung dari mark, BUKAN SL whale).
+#   RECENT_OPEN_HOURS (default 24) — jendela fill pembuka untuk posisi baru.
+# Jadwal: cron tiap 15 menit (cadangan) + pemicu eksternal
+# repository_dispatch (event "whale-check" dari cron-job.org — job yang
+# sama dengan workflow futures/sinyal/Bobby, tanpa job/token tambahan).
+# Efektif jalan tiap 15 menit; alert hanya saat ada kejadian baru di PAXG.
+# TIDAK ADA ringkasan di workflow ini — hanya alert live.
+# Catatan cache: key memakai run_id + restore-keys prefix supaya state
+# benar-benar ter-update tiap run (key tetap yang sama tidak bisa ditimpa
+# oleh actions/cache — run berikutnya akan memakai state lama selamanya).
+name: Whale Gold Alert (PAXG)
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  repository_dispatch:
+    types: [whale-check]
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Kirim pesan tes ke Telegram"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whale-gold-alert
+  cancel-in-progress: false
+
+jobs:
+  gold-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pulihkan state gold terakhir
+        uses: actions/cache@v4
+        with:
+          path: .whale-gold-state
+          key: gold-alert-state-${{ github.run_id }}
+          restore-keys: |
+            gold-alert-state-
+
+      - name: Cek posisi PAXG & kirim alert ke Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GOLD_MIN_USD: ${{ vars.GOLD_MIN_USD || '25000' }}
+          LIQ_DANGER_PCT: ${{ vars.LIQ_DANGER_PCT || '12' }}
+          SL_TIPIS_PCT: ${{ vars.SL_TIPIS_PCT || '1' }}
+          RECENT_OPEN_HOURS: ${{ vars.RECENT_OPEN_HOURS || '24' }}
+          TEST_MODE: ${{ inputs.test }}
+        run: python whale_gold_alert.py
