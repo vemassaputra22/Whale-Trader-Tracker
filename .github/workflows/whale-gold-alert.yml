@@ -64,7 +64,7 @@ jobs:
       - name: Cek posisi PAXG & kirim alert ke Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_GOLD_CHAT_ID }}
           GOLD_MIN_USD: ${{ vars.GOLD_MIN_USD || '25000' }}
           LIQ_DANGER_PCT: ${{ vars.LIQ_DANGER_PCT || '12' }}
           SL_TIPIS_PCT: ${{ vars.SL_TIPIS_PCT || '1' }}
