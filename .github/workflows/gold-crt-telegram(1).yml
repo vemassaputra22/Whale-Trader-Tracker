@@ -1,0 +1,70 @@
+# Gold CRT Telegram — alert gold nomor 1, 4, 5, 6 ke Telegram:
+#   1. CRT 1 jam + 4 jam PAXG selesai menyapu
+#   4. Retail OANDA long/short lewat 70%
+#   5. Harga dekat tumpukan likuidasi whale PAXG (dalam 0,3%)
+#   6. Funding ekstrem (|funding| >= 0,01%/jam)
+# Diminta user 2026-12-28. Nomor 2 (whale gold open) dan 3 (konsensus
+# KUAT) tetap jalur workflow gold/sinyal yang sudah ada.
+# Pasang file ini di: .github/workflows/gold-crt-telegram.yml
+# Script pendamping (wajib, satu repo): gold_crt_telegram.py (repo root)
+# Secrets yang dibutuhkan (Settings > Secrets and variables > Actions):
+#   TELEGRAM_BOT_TOKEN dan TELEGRAM_GOLD_CHAT_ID
+#   (bila TELEGRAM_GOLD_CHAT_ID kosong, script jatuh balik ke
+#   TELEGRAM_CHAT_ID)
+# Jadwal: repository_dispatch "whale-check" (pemicu 15 menit cron-job.org
+# yang sama dengan workflow whale lain, tanpa job/token tambahan) +
+# schedule cadangan tiap jam menit ke-7.
+# Jendela pesan 06:30-21:30 WIB ditegakkan di script: malam hari tidak
+# ada pesan, CRT 4 jam dicatat pending untuk pagi.
+# TIDAK ADA ringkasan di workflow ini.
+# Catatan cache: key memakai run_id + restore-keys prefix supaya state
+# benar-benar ter-update tiap run.
+name: Gold CRT Telegram
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  repository_dispatch:
+    types: [whale-check]
+  workflow_dispatch:
+    inputs:
+      test_mode:
+        description: "Kirim pesan tes ke Telegram"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gold-crt-telegram
+  cancel-in-progress: false
+
+jobs:
+  gold-crt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pulihkan state gold CRT terakhir
+        uses: actions/cache@v4
+        with:
+          path: .gold-crt-state
+          key: gold-crt-state-${{ github.run_id }}
+          restore-keys: |
+            gold-crt-state-
+
+      - name: Cek CRT/OANDA/likuidasi/funding & kirim ke Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_GOLD_CHAT_ID: ${{ secrets.TELEGRAM_GOLD_CHAT_ID }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: python gold_crt_telegram.py
