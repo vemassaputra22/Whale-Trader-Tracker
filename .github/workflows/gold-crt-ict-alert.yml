@@ -1,0 +1,37 @@
+name: Gold CRT ICT Alert
+
+on:
+  repository_dispatch:
+    types: [whale-check]
+  schedule:
+    - cron: "30 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Kirim pesan tes ke grup Gold"
+        type: boolean
+        default: false
+
+jobs:
+  crt-ict:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pulihkan state alert
+        uses: actions/cache@v4
+        with:
+          path: .gold-crt-ict-state
+          key: gold-crt-ict-state-${{ github.run_id }}
+          restore-keys: |
+            gold-crt-ict-state-
+      - name: Cek CRT + iMSS + pullback Gold
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          TELEGRAM_GOLD_CHAT_ID: ${{ secrets.TELEGRAM_GOLD_CHAT_ID }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_MODE: ${{ inputs.test && '1' || '' }}
+        run: python gold_crt_ict_alert.py
